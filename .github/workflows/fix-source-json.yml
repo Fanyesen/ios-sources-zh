@@ -1,0 +1,41 @@
+name: Fix source.json from verified artifact
+
+on:
+  push:
+    branches:
+      - repair/source-json-20261231
+
+jobs:
+  fix-source:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download and verify exact source.json
+        run: |
+          set -euo pipefail
+          curl -fL --retry 3 --retry-delay 2 -o /tmp/source-download.json "https://aka.doubaocdn.com/s/TbqVXmIVHM"
+          actual_sha=$(sha256sum /tmp/source-download.json | awk '{print $1}')
+          expected_sha="61292263ebf0b59222151b64d93e41e557ca11492dddbab24af176416b7af7d1"
+          echo "actual_sha=$actual_sha"
+          test "$actual_sha" = "$expected_sha"
+          python3 -m json.tool /tmp/source-download.json >/dev/null
+          cp /tmp/source-download.json source.json
+
+      - name: Commit verified file to main
+        run: |
+          set -euo pipefail
+          git config user.name "Fanyesen"
+          git config user.email "fan.yesen@qq.com"
+          if git diff --quiet -- source.json; then
+            echo "source.json already matches the verified artifact"
+            exit 0
+          fi
+          git add source.json
+          git commit -m "修复 source.json 格式并更新 Polaris/Yorin、新增 Bluff Harbour/OpenUU"
+          git push origin HEAD:main
